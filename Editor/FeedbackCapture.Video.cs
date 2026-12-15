@@ -49,8 +49,11 @@ namespace Forcoss.FrameNote
             }
         }
 
-        private static void RecordFrame()
+        internal static void RecordFrame()
         {
+            // An editor update already in progress can still invoke us after Play Mode exit.
+            if (_clip == null)
+                return;
             double elapsed = EditorApplication.timeSinceStartup - _started;
             if (elapsed >= ClipRecorder.Limit || !_clipView)
             {

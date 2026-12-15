@@ -18,8 +18,8 @@ namespace Forcoss.FrameNote
 
         internal static string Whisper => EditorPrefs.GetString(Prefix + "Executable", "/opt/homebrew/bin/whisper-cli");
         internal static string Model => EditorPrefs.GetString(Prefix + "Model", "");
-        internal static string Apple => EditorPrefs.GetString(Prefix + "Apple",
-            Path.Combine(Home, "Library/Application Support/FrameNote/FrameNoteSpeech"));
+        internal static string Apple => EditorPrefs.GetString(Prefix + "AppleApp",
+            Path.Combine(Home, "Library/Application Support/FrameNote/FrameNoteSpeech.app"));
         internal static string Locale => EditorPrefs.GetString(Prefix + "Locale", "en-US");
 
         internal static string Name(SpeechProvider provider) => provider switch
@@ -52,7 +52,7 @@ namespace Forcoss.FrameNote
                     EditorGUILayout.HelpBox("Local processing. Select a trusted executable and a multilingual model.", MessageType.Info);
                     break;
                 case SpeechProvider.AppleSpeech:
-                    Choose("Speech helper", "Apple", Apple);
+                    Choose("Speech helper", "AppleApp", Apple);
                     string locale = EditorGUILayout.TextField("Locale", Locale);
                     if (locale != Locale)
                         EditorPrefs.SetString(Prefix + "Locale", locale);
@@ -72,7 +72,7 @@ namespace Forcoss.FrameNote
                 EditorGUILayout.SelectableLabel(path, GUILayout.Height(20));
                 if (!GUILayout.Button("Choose", GUILayout.Width(70)))
                     return;
-                string selected = EditorUtility.OpenFilePanel(label, Home, "");
+                string selected = EditorUtility.OpenFilePanel(label, Home, key == "AppleApp" ? "app" : "");
                 if (!string.IsNullOrEmpty(selected))
                     EditorPrefs.SetString(Prefix + key, selected);
             }

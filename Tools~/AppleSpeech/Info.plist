@@ -2,6 +2,10 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>com.forcoss.framenote.speech</string>
+  <key>CFBundleExecutable</key><string>FrameNoteSpeech</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>2</string>
+  <key>LSUIElement</key><true/>
   <key>CFBundleName</key><string>FrameNote Speech</string>
   <key>NSSpeechRecognitionUsageDescription</key>
   <string>Transcribe the voice note you selected using on-device speech recognition.</string>

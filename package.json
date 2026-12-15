@@ -1,7 +1,7 @@
 {
   "name": "com.forcoss.framenote",
   "displayName": "FrameNote",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "unity": "6000.7",
   "description": "Annotate Game view screenshots and short clips, add voice and text, and export a local session ZIP.",
   "license": "MIT",

@@ -25,13 +25,20 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity
 
 Tests cover shortcut events, internal field compatibility, missing frames, synthetic GPU readback and video, point mapping at 1×, 1.5× and 2×, PNG colors, undo and redo, cursor and pause restoration with a test double, archive append and corruption, PCM handling and transcript merging. No test starts a microphone or calls a remote provider.
 
-## Candidate smoke test
+## Interactive checks on macOS
 
-A separate macOS batchmode harness ran Signal in Play Mode with Metal. It rendered game cameras into a texture, assigned that texture to a Game view instance and exercised capture, annotation, ZIP export, pause restoration and the window drawing code offscreen. UI renders used a runtime GUI skin and example metadata. A generated speech fixture went through whisper.cpp. A decoded H.264 clip was checked for direction and dimensions. The Apple helper was compiled and its ad hoc signature checked.
+An isolated Unity 6000.7.0f1 editor ran Signal on Metal with a Retina display at 2×. The native window tests used the actual Game view render texture. macOS keyboard events were sent to that editor process. The test harness used Unity window events for drawing, text and buttons, and the macOS accessibility close action for title-bar tests.
 
-## Before public release
+- Shift+F8 opened a paused draft. Shift+F9 started and stopped a clip. A real-time automatic stop produced 225 H.264 frames at 15 fps. A manual stop produced 63 frames. The exported movies decoded successfully.
+- The minimum-size window accepted a 467-character note and an edge-crossing stroke. Undo and redo changed the stroke state. A missing Game tab produced a warning without pausing. Resizing during a clip retained a shorter draft.
+- Save, Cancel and title-bar close restored Game view focus, cursor visibility, lock and pause in all 12 combinations of action, locked or unlocked cursor, and running or paused editor.
+- Both domain reload settings were exercised. An explicit script reload closed the draft and restored play. Stopping Play Mode discarded an unfinished clip. Closing a draft during recognition stopped the local helper and cleared temporary files.
+- One generated English speech fixture was recognized by whisper.cpp, the Apple Speech application and the OpenAI API. The Apple transcript, WAV, annotated PNG and MP4 shared a note number in the verified ZIP. The cloud check used a single authorized request through the provider class. No microphone recording was made.
 
-- In a visible editor, test both physical shortcuts, the menu, moving the window between standard and Retina displays, typing long text, and drawing across the canvas edge.
-- Repeat save, cancel and title-bar close with the cursor locked and unlocked, with Play Mode running and paused. Check focus after closing. Test Play Mode exit and assembly reload with domain reload both enabled and disabled.
-- Verify clip start, manual stop, the time limit, cancellation, resolution changes and a missing Game tab. Compare exported colors and orientation with the Game tab. Check frame pacing in a representative project.
-- Verify microphone consent, Apple Speech authorization and optional OpenAI requests only with explicit permission. These integrations were not exercised live.
+RC1 exposed a helper authorization crash when launched by the editor and a late video callback after Play Mode exit. Both paths were retested in RC2. The cloud provider code was unchanged and its paid request was not repeated.
+
+## Remaining hardware checks
+
+- Use a physical keyboard with the target function-key configuration. Move an open note between standard and Retina displays. Only one physical display was available.
+- Test first-time microphone consent, input selection and real recording with explicit permission.
+- Measure frame pacing with a representative game and compare capture colors on each supported graphics backend. Signal is a light procedural sample.

@@ -97,6 +97,20 @@ namespace Forcoss.FrameNote.Tests
         }
 
         [Test]
+        public void StaleVideoUpdateAfterExitIsSilent()
+        {
+            FeedbackCapture.RecordFrame();
+            UnityEngine.TestTools.LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void AppleSpeechRejectsStandaloneBinaryBeforeStarting()
+        {
+            Assert.Throws<FileNotFoundException>(() =>
+                new LocalTranscript(Array.Empty<byte>(), "/usr/bin/true", null, "en-US"));
+        }
+
+        [Test]
         public void VideoUsesBoundedEvenDimensions()
         {
             Assert.That(ClipRecorder.Size(3840, 2160), Is.EqualTo(new Vector2Int(1280, 720)));

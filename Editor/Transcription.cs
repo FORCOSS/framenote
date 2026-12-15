@@ -55,7 +55,11 @@ namespace Forcoss.FrameNote
 
         internal LocalTranscript(byte[] audio, string executable, string model, string locale)
         {
-            if (!Path.IsPathRooted(executable) || !File.Exists(executable))
+            bool apple = model == null;
+            if (apple && (!executable.EndsWith(".app", StringComparison.OrdinalIgnoreCase)
+                || !Path.IsPathRooted(executable) || !File.Exists(Path.Combine(executable, "Contents", "Info.plist"))))
+                throw new FileNotFoundException("Build FrameNoteSpeech.app and choose it in Speech Settings.");
+            if (!apple && (!Path.IsPathRooted(executable) || !File.Exists(executable)))
                 throw new FileNotFoundException("Choose the executable in Tools > FrameNote > Speech Settings.");
             if (model != null && (!Path.IsPathRooted(model) || !File.Exists(model)))
                 throw new FileNotFoundException("Choose a whisper.cpp model in Speech Settings.");
@@ -63,14 +67,15 @@ namespace Forcoss.FrameNote
             string input = Path.Combine(_directory, "voice.wav");
             string stem = Path.Combine(_directory, "transcript");
             _output = stem + ".txt";
-            string args = model == null
-                ? $"{Quote(input)} {Quote(_output)} {Quote(locale)}"
+            // Launch the bundle through macOS so Speech permission belongs to the helper.
+            string args = apple
+                ? $"-n -W -g {Quote(executable)} --args {Quote(input)} {Quote(_output)} {Quote(locale)}"
                 : $"-m {Quote(model)} -f {Quote(input)} -l auto -otxt -of {Quote(stem)} -np";
             try
             {
                 Directory.CreateDirectory(_directory);
                 File.WriteAllBytes(input, audio);
-                _process = Process.Start(new ProcessStartInfo(executable, args)
+                _process = Process.Start(new ProcessStartInfo(apple ? "/usr/bin/open" : executable, args)
                 {
                     UseShellExecute = false, CreateNoWindow = true,
                     RedirectStandardOutput = true, RedirectStandardError = true
@@ -102,12 +107,17 @@ namespace Forcoss.FrameNote
                     throw new TimeoutException("Transcription timed out.");
                 return false;
             }
-            if (_process.ExitCode != 0 || !File.Exists(_output))
-                throw new InvalidOperationException(_process.ExitCode switch
+            int code = _process.ExitCode;
+            if (File.Exists(_output + ".error") && int.TryParse(File.ReadAllText(_output + ".error"), out int providerCode))
+                code = providerCode;
+            if (code != 0 || !File.Exists(_output))
+                throw new InvalidOperationException(code switch
                 {
                     69 => "Apple Speech has no on-device support for this locale.",
+                    0 => "The speech provider exited without a transcript.",
+                    75 => "Transcription timed out.",
                     77 => "Speech recognition permission was denied.",
-                    _ => $"Local transcription failed ({_process.ExitCode}). Check Speech Settings."
+                    _ => $"Local transcription failed ({code}). Check Speech Settings."
                 });
             text = File.ReadAllText(_output);
             return true;

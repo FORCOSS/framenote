@@ -4,7 +4,7 @@ Capture the moment a playtest goes wrong. Press **Shift+F8** for a screenshot or
 
 ![FrameNote with the Signal sample, a circled beacon and a voice transcript](Documentation~/window.png)
 
-Editor-only UPM package for **Unity 6000.7.0f1**. The first release candidate was tested on macOS with Metal. No camera component or runtime package is needed in your game.
+Editor-only UPM package for **Unity 6000.7.0f1**. This release candidate was tested on macOS with Metal. No camera component or runtime package is needed in your game.
 
 ## Try it in a clean project
 
@@ -38,7 +38,7 @@ Voice capture requires the macOS editor. Click **Record voice** and grant microp
 Set a provider under **Tools → FrameNote → Speech Settings** or click the provider name next to **Transcribe**. The transcript is appended to the editable text. Removing the WAV leaves that text intact. Provider settings live in local Editor preferences. No model or executable ships inside this package.
 
 - **whisper.cpp** is the default. Choose a trusted [whisper-cli](https://github.com/ggml-org/whisper.cpp) executable and a multilingual GGML model. Language detection and transcription run locally.
-- **Apple Speech** is experimental. On a Mac with the Swift compiler, run `sh Tools~/AppleSpeech/build.sh` from the package root. The helper is installed in `~/Library/Application Support/FrameNote/`. Select a supported locale such as `en-US`. The helper requests Speech Recognition permission and [requires on-device recognition](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition). Unsupported locales fail locally.
+- **Apple Speech** is experimental. On a Mac with the Swift compiler, run `sh Tools~/AppleSpeech/build.sh` from the package root. The script builds `~/Library/Application Support/FrameNote/FrameNoteSpeech.app`. Rebuild if you previously installed the standalone RC1 executable. Keep the application bundle intact. Select a supported locale such as `en-US`. The helper requests Speech Recognition permission and [requires on-device recognition](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition). Unsupported locales fail locally.
 - **OpenAI** requires `FRAMENOTE_OPENAI_API_KEY` in the environment that launches Unity. Keep the key out of project files. Each request asks for confirmation before uploading the WAV to [file transcription](https://developers.openai.com/api/docs/guides/speech-to-text) using `gpt-transcribe`. API fees may apply. Images, video, metadata and existing text stay local.
 
 Temporary audio, video and transcript files are removed on normal completion or cancellation. A process crash can leave temporary files behind.
