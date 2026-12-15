@@ -2,7 +2,14 @@
 
 Capture the moment a playtest goes wrong. Press **Shift+F8** for a screenshot or **Shift+F9** twice for a short clip. Mark the frame, write what happened and save the session as one ZIP.
 
-![FrameNote with the Signal sample, a circled beacon and a voice transcript](Documentation~/window.png)
+**[See FrameNote in action ↗](https://forcoss.github.io/framenote/)** · [Watch the demo](https://forcoss.github.io/framenote/demo.mp4) · [Full screenshot](Documentation~/window.png)
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="Documentation~/window.png">
+  <img src="Documentation~/preview.webp" width="800" alt="The Signal beacon crosses a ring, followed by a FrameNote window with an annotated frame and a written note.">
+</picture>
+
+The silent demo pairs a clip from the Signal sample with an example note in the Unity Editor.
 
 Editor-only UPM package for **Unity 6000.7.0f1**. This release candidate was tested on macOS with Metal. No camera component or runtime package is needed in your game.
 
