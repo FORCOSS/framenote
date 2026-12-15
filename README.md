@@ -6,9 +6,19 @@ Capture the moment a playtest goes wrong. Press **Shift+F8** for a screenshot or
 
 Editor-only UPM package for **Unity 6000.7.0f1**. This release candidate was tested on macOS with Metal. No camera component or runtime package is needed in your game.
 
-## Try it in a clean project
+## Install
 
-1. Open **Window → Package Manager**. Use **Install package from disk** and select this repository's `package.json`, or **Install package from tarball** and select the release `.tgz`.
+In **Window → Package Manager**, choose **Install package from git URL** and paste the pinned release URL.
+
+```text
+https://github.com/FORCOSS/framenote.git#v0.1.0-rc.2
+```
+
+To install without Git, download the [UPM tarball](https://github.com/FORCOSS/framenote/releases/download/v0.1.0-rc.2/com.forcoss.framenote-0.1.0-rc.2.tgz) and choose **Install package from tarball**. To work from a local checkout, choose **Install package from disk** and select `package.json`.
+
+## Try the Signal sample
+
+1. Start with a clean Unity 6000.7.0f1 project and install FrameNote as described above.
 2. FrameNote depends on Input System 6.7.0. Enable the Input System under **Player → Active Input Handling** for shortcuts while the game owns keyboard input. Restart Unity if prompted. The menu commands also work without keyboard shortcuts.
 3. In the package's **Samples** section, import **Signal**. Save any open scenes. **Tools → FrameNote → Run Signal Sample** opens a new, unsaved scene and enters Play Mode. Use a standard Game tab with a 16:9 aspect ratio.
 4. Focus the Game tab. When the beacon crosses the ring, press **Shift+F8**. Drag to draw, switch ink colors, undo or redo strokes, and type a note. **Save & resume** returns focus to the game. If the editor was already paused, **Save note** keeps it paused.
