@@ -1,0 +1,9 @@
+{
+  "name": "Forcoss.FrameNote.Editor.Tests",
+  "references": ["Forcoss.FrameNote.Editor", "UnityEngine.TestRunner", "UnityEditor.TestRunner", "Unity.InputSystem"],
+  "includePlatforms": ["Editor"],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+  "autoReferenced": false
+}

@@ -1,0 +1,25 @@
+{
+  "name": "com.forcoss.framenote",
+  "displayName": "FrameNote",
+  "version": "0.1.0-rc.1",
+  "unity": "6000.7",
+  "description": "Annotate Game view screenshots and short clips, add voice and text, and export a local session ZIP.",
+  "license": "MIT",
+  "author": { "name": "FORCOSS" },
+  "keywords": ["editor", "playtest", "feedback", "annotation"],
+  "dependencies": {
+    "com.unity.inputsystem": "6.7.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.video": "1.0.0",
+    "com.unity.modules.unitywebrequest": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Signal",
+      "description": "A procedural landscape and moving beacon. Open Tools > FrameNote > Run Signal Sample.",
+      "path": "Samples~/Signal"
+    }
+  ]
+}

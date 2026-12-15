@@ -1,0 +1,6 @@
+.DS_Store
+*.tgz
+*.csproj
+*.sln
+.idea/
+.vs/

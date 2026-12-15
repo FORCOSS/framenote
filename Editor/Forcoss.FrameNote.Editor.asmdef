@@ -1,0 +1,7 @@
+{
+  "name": "Forcoss.FrameNote.Editor",
+  "rootNamespace": "Forcoss.FrameNote",
+  "references": ["Unity.InputSystem"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false
+}
