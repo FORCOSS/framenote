@@ -151,6 +151,127 @@ namespace Forcoss.FrameNote.Tests
         }
 
         [Test]
+        public void ClipRecorderCapturesKeyframesAcrossIntervalsAndFinalFrame()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                Assert.Ignore("Requires a graphics device.");
+            var initial = RenderTexture.active;
+            var source = RenderTexture.GetTemporary(160, 90);
+            Texture2D poster = null;
+            Texture2D[] frames = null;
+            try
+            {
+                using var recorder = new ClipRecorder();
+                RenderTexture.active = source;
+                GL.Clear(true, true, Color.red);
+                recorder.Sample(source, 0);
+                GL.Clear(true, true, Color.green);
+                recorder.Sample(source, 1.1);
+                GL.Clear(true, true, Color.blue);
+                recorder.Sample(source, 2.2);
+                GL.Clear(true, true, Color.white);
+                recorder.Sample(source, 2.5);
+
+                byte[] video = recorder.Finish(out poster, out frames);
+                Assert.That(video.Length, Is.GreaterThan(0));
+                Assert.That(frames, Is.Not.Null);
+                Assert.That(frames.Length, Is.EqualTo(4));
+                Assert.That(frames[0].GetPixel(2, 2).r, Is.GreaterThan(0.9f));
+                Assert.That(frames[1].GetPixel(2, 2).g, Is.GreaterThan(0.9f));
+                Assert.That(frames[2].GetPixel(2, 2).b, Is.GreaterThan(0.9f));
+                Assert.That(frames[3].GetPixel(2, 2).r, Is.GreaterThan(0.9f));
+                Assert.That(frames[3].GetPixel(2, 2).b, Is.GreaterThan(0.9f));
+                Assert.That(poster.GetPixel(2, 2).r, Is.GreaterThan(0.9f));
+            }
+            finally
+            {
+                if (poster)
+                    Object.DestroyImmediate(poster);
+                if (frames != null)
+                {
+                    foreach (var frame in frames)
+                    {
+                        if (frame)
+                            Object.DestroyImmediate(frame);
+                    }
+                }
+                RenderTexture.active = initial;
+                RenderTexture.ReleaseTemporary(source);
+            }
+        }
+
+        [Test]
+        public void ClipRecorderCapsKeyframesAtSixteen()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                Assert.Ignore("Requires a graphics device.");
+            var initial = RenderTexture.active;
+            var source = RenderTexture.GetTemporary(160, 90);
+            Texture2D poster = null;
+            Texture2D[] frames = null;
+            try
+            {
+                using var recorder = new ClipRecorder();
+                RenderTexture.active = source;
+                GL.Clear(true, true, Color.cyan);
+                for (int sec = 0; sec <= 14; sec++)
+                    recorder.Sample(source, sec);
+                recorder.Sample(source, 14.8);
+
+                recorder.Finish(out poster, out frames);
+                Assert.That(frames.Length, Is.EqualTo(ClipRecorder.MaxKeyframes));
+            }
+            finally
+            {
+                if (poster)
+                    Object.DestroyImmediate(poster);
+                if (frames != null)
+                {
+                    foreach (var frame in frames)
+                    {
+                        if (frame)
+                            Object.DestroyImmediate(frame);
+                    }
+                }
+                RenderTexture.active = initial;
+                RenderTexture.ReleaseTemporary(source);
+            }
+        }
+
+        [Test]
+        public void LogBufferKeepsLatestEightWarningsAndErrors()
+        {
+            FeedbackCapture.ClearLogs();
+            try
+            {
+                FeedbackCapture.RecordLog("Normal info log", "", LogType.Log);
+                Assert.That(FeedbackCapture.SnapshotLogs(), Is.Empty);
+
+                for (int i = 1; i <= 10; i++)
+                    FeedbackCapture.RecordLog($"Issue {i}", "", i % 2 == 0 ? LogType.Error : LogType.Warning);
+
+                string[] logs = FeedbackCapture.SnapshotLogs();
+                Assert.That(logs.Length, Is.EqualTo(FeedbackCapture.MaxRecentLogs));
+                Assert.That(logs[0], Is.EqualTo("[Warning] Issue 3"));
+                Assert.That(logs[7], Is.EqualTo("[Error] Issue 10"));
+
+                FeedbackCapture.ClearLogs();
+                Assert.That(FeedbackCapture.SnapshotLogs(), Is.Empty);
+            }
+            finally
+            {
+                FeedbackCapture.ClearLogs();
+            }
+        }
+
+        [Test]
+        public void RecordingIndicatorFormatsElapsedAndLimit()
+        {
+            Assert.That(FeedbackCapture.FormatRecordingIndicator(4.2),
+                Is.EqualTo("Recording 00:04 / 00:15  •  Shift+F9 to stop"));
+        }
+
+        [Test]
         public void CorruptArchiveIsPreserved()
         {
             var directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()));

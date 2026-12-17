@@ -1,0 +1,141 @@
+name: Validate FrameNote Package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate package.json, metas, docs, and UPM tarball
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import tarfile
+          import tempfile
+
+          root = os.getcwd()
+
+          # 1. Validate package.json
+          with open("package.json", "r", encoding="utf-8") as f:
+              pkg = json.load(f)
+
+          version = pkg["version"]
+          assert pkg["name"] == "com.forcoss.framenote", pkg["name"]
+          assert re.match(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$", version), version
+          assert pkg.get("unity") == "6000.0", pkg.get("unity")
+          assert pkg["dependencies"].get("com.unity.inputsystem") == "1.11.0", pkg["dependencies"]
+          for field in ("displayName", "description", "license", "samples"):
+              assert pkg.get(field), f"Missing {field}"
+          for sample in pkg["samples"]:
+              assert os.path.isdir(sample["path"]), f"Missing sample path {sample['path']}"
+
+          # 2. Check .meta coverage and GUID uniqueness
+          required_targets = ["package.json", "README.md", "CHANGELOG.md", "LICENSE.md", "Editor", "Tests"]
+
+          for tree in ("Editor", "Tests"):
+              for dirpath, dirnames, filenames in os.walk(tree):
+                  dirnames[:] = [d for d in dirnames if not d.endswith("~") and not d.startswith(".")]
+                  for d in dirnames:
+                      required_targets.append(os.path.join(dirpath, d))
+                  for fn in filenames:
+                      if fn.endswith(".meta") or fn == ".DS_Store":
+                          continue
+                      required_targets.append(os.path.join(dirpath, fn))
+
+          if os.path.isdir("Samples~"):
+              for sample_dir in sorted(os.listdir("Samples~")):
+                  sample_root = os.path.join("Samples~", sample_dir)
+                  if not os.path.isdir(sample_root):
+                      continue
+                  for dirpath, dirnames, filenames in os.walk(sample_root):
+                      dirnames[:] = [d for d in dirnames if not d.endswith("~") and not d.startswith(".")]
+                      for d in dirnames:
+                          required_targets.append(os.path.join(dirpath, d))
+                      for fn in filenames:
+                          if fn.endswith(".meta") or fn == ".DS_Store":
+                              continue
+                          required_targets.append(os.path.join(dirpath, fn))
+
+          missing_metas = [t for t in required_targets if not os.path.exists(t + ".meta")]
+          assert not missing_metas, f"Missing .meta files: {missing_metas}"
+
+          guids = {}
+          orphans = []
+          for dirpath, dirnames, filenames in os.walk("."):
+              dirnames[:] = [d for d in dirnames if d not in (".git", ".github")]
+              for fn in filenames:
+                  if not fn.endswith(".meta"):
+                      continue
+                  meta_path = os.path.join(dirpath, fn)
+                  target = meta_path[:-5]
+                  if not os.path.exists(target):
+                      orphans.append(meta_path)
+                  txt = open(meta_path, "r", encoding="utf-8").read()
+                  assert "fileFormatVersion: 2" in txt, f"Invalid meta header in {meta_path}"
+                  m = re.search(r"(?m)^guid:\s*([0-9a-f]{32})\s*$", txt)
+                  assert m, f"Missing or invalid 32-hex guid in {meta_path}"
+                  g = m.group(1)
+                  assert g not in guids, f"Duplicate guid {g} in {meta_path} and {guids[g]}"
+                  guids[g] = meta_path
+
+          assert not orphans, f"Orphan .meta files: {orphans}"
+
+          # 3. Verify docs match package version
+          assert not os.path.exists("Documentation~/Plan.md"), "Documentation~/Plan.md should be deleted"
+          assert not os.path.exists("Documentation~/Plan.md.meta"), "Documentation~/Plan.md.meta should be deleted"
+
+          index_html = open("Documentation~/index.html", "r", encoding="utf-8").read()
+          assert version in index_html, f"{version} missing in Documentation~/index.html"
+          assert f"framenote.git#v{version}" in index_html, f"Git URL #v{version} missing in Documentation~/index.html"
+          assert f"/releases/tag/v{version}" in index_html, f"Release tag v{version} missing in Documentation~/index.html"
+
+          changelog = open("CHANGELOG.md", "r", encoding="utf-8").read()
+          assert f"## {version}" in changelog, f"## {version} missing in CHANGELOG.md"
+
+          readme = open("README.md", "r", encoding="utf-8").read()
+          assert f"#v{version}" in readme, f"#v{version} missing in README.md"
+          assert f"com.forcoss.framenote-{version}.tgz" in readme, f"Tarball link missing in README.md"
+
+          # 4. Validate UPM tarball packing structure
+          excluded_top = {".git", ".github", ".gitignore", ".DS_Store", ".idea", ".vs"}
+          with tempfile.NamedTemporaryFile(suffix=".tgz") as tmp:
+              with tarfile.open(tmp.name, "w:gz") as tf:
+                  for dirpath, dirnames, filenames in os.walk("."):
+                      rel_dir = os.path.relpath(dirpath, ".")
+                      if rel_dir == ".":
+                          dirnames[:] = [d for d in dirnames if d not in excluded_top]
+                      else:
+                          dirnames[:] = [d for d in dirnames if d not in (".DS_Store",)]
+                      for fn in filenames:
+                          if fn in excluded_top or fn.endswith((".tgz", ".csproj", ".sln")):
+                              continue
+                          full = os.path.join(dirpath, fn)
+                          rel = os.path.relpath(full, ".")
+                          tf.add(full, arcname=os.path.join("package", rel))
+
+              with tarfile.open(tmp.name, "r:gz") as tf:
+                  names = set(tf.getnames())
+                  assert "package/package.json" in names
+                  assert "package/Editor/Forcoss.FrameNote.Editor.asmdef" in names
+                  assert "package/Tests/Editor/Forcoss.FrameNote.Editor.Tests.asmdef" in names
+                  assert not any(n.startswith(("package/.git", "package/.github")) for n in names)
+                  cs_files = [n for n in names if n.endswith(".cs")]
+                  for cs in cs_files:
+                      assert cs + ".meta" in names, f"Missing meta in tarball for {cs}"
+
+          print(f"Validated FrameNote {version}: {len(guids)} unique GUIDs, tarball structure OK.")
+          PY

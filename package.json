@@ -1,14 +1,15 @@
 {
   "name": "com.forcoss.framenote",
   "displayName": "FrameNote",
-  "version": "0.1.0-rc.2",
-  "unity": "6000.7",
+  "version": "0.2.0",
+  "unity": "6000.0",
   "description": "Annotate Game view screenshots and short clips, add voice and text, and export a local session ZIP.",
   "license": "MIT",
   "author": { "name": "FORCOSS" },
   "keywords": ["editor", "playtest", "feedback", "annotation"],
   "dependencies": {
-    "com.unity.inputsystem": "6.7.0",
+    "com.unity.inputsystem": "1.11.0",
+    "com.unity.modules.audio": "1.0.0",
     "com.unity.modules.imgui": "1.0.0",
     "com.unity.modules.video": "1.0.0",
     "com.unity.modules.unitywebrequest": "1.0.0",

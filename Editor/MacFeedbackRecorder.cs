@@ -1,13 +1,15 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+#if UNITY_6000_7_OR_NEWER
 using Unity.Scripting.LifecycleManagement;
+#endif
 
 namespace Forcoss.FrameNote
 {
     // Unity's Microphone writes silence while Play Mode is paused. The editor's signed
     // macOS app has audio-input entitlement and carries the microphone usage description.
-    internal sealed class MacFeedbackRecorder : IDisposable
+    internal sealed class MacFeedbackRecorder : IVoiceRecorder
     {
         public const int LimitSeconds = 120;
         public enum Permission { NotDetermined, Restricted, Denied, Authorized }
@@ -84,7 +86,9 @@ namespace Forcoss.FrameNote
             SendPair(settings, Sel("setObject:forKey:"), number, Text(key));
         }
 
+#if UNITY_6000_7_OR_NEWER
         [NoAutoStaticsCleanup] // The framework handle is shared across Play sessions.
+#endif
         private static IntPtr _framework;
         private static void LoadAudioFramework()
         {

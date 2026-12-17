@@ -1,7 +1,10 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+#if UNITY_6000_7_OR_NEWER
 using Unity.Scripting.LifecycleManagement;
+#endif
 using UnityEditor;
 using UnityEditor.ShortcutManagement;
 using UnityEngine;
@@ -13,12 +16,21 @@ using UnityEngine.SceneManagement;
 namespace Forcoss.FrameNote
 {
     [InitializeOnLoad]
+#if UNITY_6000_7_OR_NEWER
     [NoAutoStaticsCleanup] // Editor subscriptions outlive Play Mode; pending requests are cleared on exit.
+#endif
     internal static partial class FeedbackCapture
     {
         private const string NewNoteMenu = "Tools/FrameNote/New Note";
         private const string RevealMenu = "Tools/FrameNote/Reveal Latest ZIP";
         private const string SessionKey = "Forcoss.FrameNote.Session";
+        internal const int MaxRecentLogs = 8;
+
+        private static readonly object LogLock = new();
+        private static readonly string[] LogRing = new string[MaxRecentLogs];
+        private static int _logWriteIndex;
+        private static int _logCount;
+
         private static PlayState _pendingRestore;
         private static EditorWindow _gameInputRequest;
         private static EditorWindow _queuedGame;
@@ -26,7 +38,7 @@ namespace Forcoss.FrameNote
         private static bool _queuedClip;
         private static FeedbackWindow _window;
 
-        private static string DirectoryPath => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "FrameNotes"));
+        internal static string DirectoryPath => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "FrameNotes"));
         private static bool CanCapture => EditorApplication.isPlaying && EditorApplication.isPlayingOrWillChangePlaymode
             && !EditorApplication.isCompiling && _window == null && _pendingRestore == null && _clip == null;
 
@@ -35,6 +47,7 @@ namespace Forcoss.FrameNote
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
             InputSystem.onEvent += ObserveGameKeys;
             InputSystem.onAfterUpdate += QueueGameInputRequest;
+            Application.logMessageReceived += RecordLog;
             AssemblyReloadEvents.beforeAssemblyReload += BeforeReload;
         }
 
@@ -68,6 +81,59 @@ namespace Forcoss.FrameNote
         {
             QueueGameCapture(EditorWindow.focusedWindow);
         }
+
+        internal static void RecordLog(string condition, string stackTrace, LogType type)
+        {
+            if (type == LogType.Log)
+                return;
+            string line = FormatLogLine(type, condition);
+            if (string.IsNullOrEmpty(line))
+                return;
+            lock (LogLock)
+            {
+                LogRing[_logWriteIndex] = line;
+                _logWriteIndex = (_logWriteIndex + 1) % MaxRecentLogs;
+                if (_logCount < MaxRecentLogs)
+                    _logCount++;
+            }
+        }
+
+        internal static string[] SnapshotLogs()
+        {
+            lock (LogLock)
+            {
+                if (_logCount == 0)
+                    return Array.Empty<string>();
+                var result = new string[_logCount];
+                int start = _logCount == MaxRecentLogs ? _logWriteIndex : 0;
+                for (int i = 0; i < _logCount; i++)
+                    result[i] = LogRing[(start + i) % MaxRecentLogs];
+                return result;
+            }
+        }
+
+        internal static void ClearLogs()
+        {
+            lock (LogLock)
+            {
+                Array.Clear(LogRing, 0, LogRing.Length);
+                _logWriteIndex = 0;
+                _logCount = 0;
+            }
+        }
+
+        private static string FormatLogLine(LogType type, string condition)
+        {
+            if (string.IsNullOrWhiteSpace(condition))
+                return null;
+            string single = condition.Trim().Replace('\r', ' ').Replace('\n', ' ');
+            if (single.Length > 240)
+                single = single.Substring(0, 237) + "...";
+            return $"[{type}] {single}";
+        }
+
+        private static string FormatVector3(Vector3 value) =>
+            string.Format(CultureInfo.InvariantCulture, "({0:F2}, {1:F2}, {2:F2})", value.x, value.y, value.z);
 
         private static void ObserveGameKeys(InputEventPtr input, InputDevice device)
         {
@@ -154,17 +220,17 @@ namespace Forcoss.FrameNote
             DiscardClip();
             InputSystem.onEvent -= ObserveGameKeys;
             InputSystem.onAfterUpdate -= QueueGameInputRequest;
+            Application.logMessageReceived -= RecordLog;
             if (_window)
                 _window.CloseForAssemblyReload();
             FinishRestore(false);
         }
 
-        private static void OpenNote(EditorWindow game, Texture2D frame = null, byte[] video = null)
+        private static void OpenNote(EditorWindow game, Texture2D frame = null, byte[] video = null, Texture2D[] frames = null)
         {
             if (!CanCapture)
             {
-                if (frame)
-                    UnityEngine.Object.DestroyImmediate(frame);
+                DestroyTextures(frame, frames);
                 return;
             }
 
@@ -179,6 +245,7 @@ namespace Forcoss.FrameNote
                     frame = GameFrame.Capture(game);
                 }
                 var scene = SceneManager.GetActiveScene();
+                var cam = Camera.main;
                 var note = new FeedbackNote
                 {
                     capturedUtc = DateTime.UtcNow.ToString("O"),
@@ -189,15 +256,19 @@ namespace Forcoss.FrameNote
                     playSeconds = Time.timeSinceLevelLoadAsDouble,
                     frame = Time.frameCount,
                     width = frame.width,
-                    height = frame.height
+                    height = frame.height,
+                    cameraPosition = cam ? FormatVector3(cam.transform.position) : "",
+                    cameraRotation = cam ? FormatVector3(cam.transform.eulerAngles) : "",
+                    recentLogs = SnapshotLogs()
                 };
                 string session = SessionState.GetString(SessionKey, "");
                 if (string.IsNullOrEmpty(session))
                     SessionState.SetString(SessionKey, session = FeedbackSession.NewId());
 
                 window = ScriptableObject.CreateInstance<FeedbackWindow>();
-                window.SetDraft(game, frame, note, new FeedbackSession(DirectoryPath, session), video);
+                window.SetDraft(game, frame, note, new FeedbackSession(DirectoryPath, session), video, frames);
                 frame = null;
+                frames = null;
                 _window = window;
                 window.ShowUtility();
                 shown = true;
@@ -210,11 +281,24 @@ namespace Forcoss.FrameNote
                     window.Close();
                 else if (window)
                     UnityEngine.Object.DestroyImmediate(window);
-                if (frame)
-                    UnityEngine.Object.DestroyImmediate(frame);
+                DestroyTextures(frame, frames);
                 Debug.LogWarning("FrameNote could not open a note. " + ex.Message);
                 if (game)
                     game.ShowNotification(new GUIContent("No game frame captured. See the Console."));
+            }
+        }
+
+        private static void DestroyTextures(Texture2D frame, Texture2D[] frames)
+        {
+            if (frame)
+                UnityEngine.Object.DestroyImmediate(frame);
+            if (frames != null)
+            {
+                foreach (var item in frames)
+                {
+                    if (item && item != frame)
+                        UnityEngine.Object.DestroyImmediate(item);
+                }
             }
         }
 
@@ -244,6 +328,8 @@ namespace Forcoss.FrameNote
 
         private static void OnPlayModeChanged(PlayModeStateChange change)
         {
+            if (change == PlayModeStateChange.ExitingEditMode)
+                ClearLogs();
             if (change == PlayModeStateChange.EnteredPlayMode)
                 SessionState.SetString(SessionKey, FeedbackSession.NewId());
             if (change == PlayModeStateChange.ExitingPlayMode)

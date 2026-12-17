@@ -7,7 +7,9 @@ using UnityEngine;
 namespace Forcoss.FrameNote
 {
     // Private Unity API lives here. Never substitute desktop pixels or a different camera.
+#if UNITY_6000_7_OR_NEWER
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class GameFrame
     {
         private static readonly Type View = typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView");
